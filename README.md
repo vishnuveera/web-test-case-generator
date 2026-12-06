@@ -1,74 +1,92 @@
 # AI-Powered Web Test Case Generator
 
-An LLM-powered application designed to generate structured web application
-test scenarios and test cases from feature requirements, field definitions,
-business rules, constraints, and supporting documentation.
+An LLM-assisted Python application that extracts feature context from requirement documents and generates structured test scenarios and test cases.
 
-> **Project status:** Portfolio preparation in progress.
-> The complete workflow must be verified after missing application
-> dependencies are replaced or restored.
+## Current implementation status
 
-## Problem Statement
+The repository contains extraction and generation modules, a Flask API, and automated CI tests. The original Flask entry point depended on external packages and service configuration absent from this repository (legacy document-extraction/controller packages, Eureka registration, and deployment-specific configuration). Those unavailable integrations have **not** been recreated by guessing.
 
-Writing web application test scenarios and detailed test cases manually
-can be time-consuming and may lead to inconsistent test coverage.
+The supported API accepts the structured feature payload produced by the repository's document feature-extraction stage. Database-backed document retrieval and the old Eureka/service-discovery integration are not part of this self-contained API path.
 
-This project explores how Large Language Models (LLMs) can assist in
-converting application requirements into structured, reviewable test cases.
+## Pipeline
 
-## Intended Solution
+1. `FeatureExtraction` processes supported requirement documents and creates feature chunks.
+2. `FieldAndConstraintsExtraction` identifies fields, constraints, and business rules.
+3. `TestScenarioGeneration` generates test scenarios.
+4. `TestCaseGeneration` expands scenarios into detailed test cases.
+5. Flask returns generated scenarios and test cases as JSON.
 
-The application is organized around the following workflow:
+LLM-backed stages require valid Azure OpenAI configuration. Health and request-validation endpoints do not require cloud credentials.
 
-1. Accept feature requirements and supporting context.
-2. Extract relevant application features.
-3. Identify fields, constraints, and business rules.
-4. Generate positive, negative, and boundary test scenarios.
-5. Expand scenarios into detailed test cases.
-6. Return structured output for review and further automation.
+## Run locally
 
-The output is intended to assist testers. Generated cases should be
-reviewed and validated before use in a real testing environment.
+Python 3.11 is used in CI.
 
-## Key Capabilities
+```bash
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-- LLM-assisted feature extraction
-- Field and constraint analysis
-- Test scenario generation
-- Detailed test case generation
-- Document retrieval integration
-- API-based application architecture
-- Structured output and prompt design
+Set the Azure settings used by `web_testcase_gen.llm.llm_utils` in your environment. For local API-key authentication, set `DEPLOYMENT_ENV=local`, `GPT_LLM_API_KEY`, `GPT_LLM_API_VERSION`, `GPT_LLM_ENDPOINTS`, and `GPT_MODEL_NAME`. Production managed-identity authentication requires the appropriate Azure identity and endpoint configuration.
 
-These capabilities describe the intended workflow. Only features
-verified in the published implementation should be presented as completed.
+Start the API:
 
-## Architecture
+```bash
+PYTHONPATH=src python -m web_testcase_gen.api.Flask_app
+```
 
-See [Architecture Documentation](docs/architecture.md).
+Health check: `GET http://127.0.0.1:5000/health`
 
-## Technology Stack
+## Generate test cases
 
-- Python
-- Flask
-- Azure OpenAI / LangChain integration
-- PostgreSQL integration
-- Document processing and retrieval
+Send a JSON object containing feature extraction output (at minimum `featureName` and a non-empty `chunks` array) to `POST /api/v1/test-cases`.
 
-The exact dependencies required to run the public version will be
-documented in `requirements.txt`.
+Example:
 
-## Repository Structure
+```json
+{
+  "featureName": "User Login",
+  "description": "Allow registered users to sign in.",
+  "category": "Authentication",
+  "chunks": [
+    {"text": "Registered users can sign in with a username and password."}
+  ],
+  "associatedImages": [],
+  "businessRules": [
+    "Valid credentials grant access.",
+    "Invalid credentials must not grant access."
+  ]
+}
+```
+
+The response contains `featureName`, `scenarios`, and `testCases`. The compatibility route `POST /testcase-gen-using-llm/<app_id>` accepts the same JSON body; it does not query the old document database.
+
+## Tests
+
+```bash
+PYTHONPATH=src python -m pytest -q
+```
+
+GitHub Actions runs dependency installation, Python compilation, and automated tests. These checks validate the API contract and mocked orchestration; they do not call Azure OpenAI or verify a live PostgreSQL/document-store integration.
+
+## Security
+
+Never commit credentials, database passwords, document-decryption keys, or tokens. Configure secrets through the deployment environment. Credentials previously committed to public Git history must be rotated; removing them from current source does not invalidate historical copies.
+
+## Repository structure
 
 ```text
 src/web_testcase_gen/
-├── api/          # API entry point and routes
-├── database/     # Document repository interface
-├── extraction/   # Feature, field, and constraint extraction
-├── generation/   # Test scenario and test case generation
-└── llm/          # LLM client and configuration
+├── api/          # Flask API
+├── database/     # Legacy PostgreSQL document retrieval helper
+├── extraction/   # Document and field/constraint extraction
+├── generation/   # Scenario and test-case generation
+├── llm/          # Azure OpenAI client utilities
+└── pipeline.py   # Pipeline orchestration
 
 docs/             # Architecture and prompting documentation
 examples/         # Synthetic input and illustrative output
 tests/            # Automated tests
-screenshots/      # Application demonstrations
+```
