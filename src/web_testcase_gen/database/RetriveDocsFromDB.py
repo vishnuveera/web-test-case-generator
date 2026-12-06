@@ -149,7 +149,7 @@ def parse_db_rows(extracted_rows_list,appid,document_purpose):
 
 
 
-def retrieve_docs_from_db(appid, document_purpose, query):
+def retrieve_docs_from_db(appid, document_purpose, query, query_params=None):
     """
     Connects to the PostgreSQL database server, executes 'SELECT' query in the database, and retrieves the uploaded
     documents from the db, stores them at a specific location, and then closes the connection with the db.
@@ -173,11 +173,23 @@ def retrieve_docs_from_db(appid, document_purpose, query):
         
         if os.getenv('DEPLOYMENT_ENV') == 'local':
             logger.info('Deployment env Local so using username password')
-            db_host = '10.100.124.69'
-            db_name = 'testdatabase'
-            db_user = 'postgres'
-            db_password ='tcs#1234'
-            conn = psycopg2.connect(dbname=db_name, user=db_user, password=db_password, host=db_host)
+            db_host = os.getenv("POSTGRES_HOST")
+            db_name = os.getenv("POSTGRES_DBNAME")
+            db_user = os.getenv("POSTGRES_USER")
+            db_password = os.getenv("POSTGRES_PASSWORD")
+            missing = [
+                name for name, value in {
+                    "POSTGRES_HOST": db_host,
+                    "POSTGRES_DBNAME": db_name,
+                    "POSTGRES_USER": db_user,
+                    "POSTGRES_PASSWORD": db_password,
+                }.items() if not value
+            ]
+            if missing:
+                raise ValueError("Missing local database configuration: " + ", ".join(missing))
+            conn = psycopg2.connect(
+                dbname=db_name, user=db_user, password=db_password, host=db_host
+            )
 
         else:
             logger.info('Deployment env is not local so using token for connection')
@@ -186,10 +198,8 @@ def retrieve_docs_from_db(appid, document_purpose, query):
 
             credential = ManagedIdentityCredential(client_id=os.getenv('UAMI_CLIENT_ID'))
             token = credential.get_token(os.getenv('AZURE_POSTGRESQL_SCOPE')).token
-            logger.info(f'len of token : {len(token)}')
-            logger.info(f'first 3 chars in tokens : {token[:3]}')
-            
-            conn = psycopg2.connect(dbname=db_name, user="anindc1digi1uami", password=token,host=db_host,sslmode="require")
+
+            conn = psycopg2.connect(dbname=db_name, user=os.getenv("POSTGRES_USER"), password=token, host=db_host, sslmode="require")
 
         logger.info("Connected Successfully!!!")
         print("Connected Successfully!!!")
@@ -198,7 +208,7 @@ def retrieve_docs_from_db(appid, document_purpose, query):
         cur = conn.cursor()
         
         logger.info('Executing Query in database')
-        cur.execute(query)
+        cur.execute(query, query_params or ())
         extracted_rows_list = cur.fetchall()
         logger.info(f'No. of fetched rows = {len(extracted_rows_list)}')
         logger.info(f'extracted rows = \n {extracted_rows_list}')

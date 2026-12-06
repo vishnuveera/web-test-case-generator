@@ -9,7 +9,7 @@ import logging
 import platform  # Added to detect OS
 from collections import defaultdict
 from dotenv import load_dotenv
-from WebTestCaseGen.llm_utils import create_llm, call_llm_formatted_response, call_llm_string_response
+from web_testcase_gen.llm.llm_utils import create_llm, call_llm_formatted_response, call_llm_string_response
 import pypdfium2 as pdfium  # For Image Rendering
 import pdfplumber  
 from datetime import datetime
@@ -58,10 +58,15 @@ def initialise_logger():
 
 
 
-global llm
+llm = None
 
 
-llm = create_llm()
+def get_llm():
+    """Create the Azure client only when an LLM operation is requested."""
+    global llm
+    if llm is None:
+        llm = create_llm()
+    return llm
 
 
 
@@ -246,7 +251,7 @@ class DocumentProcessor:
                     ]
                 }]
                 try:
-                    decision = call_llm_string_response(messages, llm)
+                    decision = call_llm_string_response(messages, get_llm())
                 except:
                     decision = 'exclude'
                 # response = client.chat.completions.create(model=DEPLOYMENT_NAME, messages=messages)
@@ -320,7 +325,7 @@ class DocumentProcessor:
                 #     messages.insert(0, {'role': 'assistant', 'content': memory_buffer})
 
                 try:
-                    llm_output = call_llm_formatted_response(messages, llm)
+                    llm_output = call_llm_formatted_response(messages, get_llm())
                     # response = client.chat.completions.create(
                     #     model=DEPLOYMENT_NAME,
                     #     messages=messages,

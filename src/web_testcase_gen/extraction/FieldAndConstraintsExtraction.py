@@ -6,12 +6,13 @@ import tiktoken
 from dotenv import load_dotenv
 import logging
 # --- 1. IMPORT FROM YOUR UTILS FILE ---
-from WebTestCaseGen.llm_utils import create_llm, call_llm_formatted_response, call_llm_string_response
+from web_testcase_gen.llm.llm_utils import create_llm, call_llm_formatted_response, call_llm_string_response
 
 # --- CONFIGURATION ---
 load_dotenv() # Load environment variables from .env file
 
 TOKEN_THRESHOLD = 60000
+client = None  # Initialized lazily by main() when an LLM-backed run is requested.
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -47,10 +48,8 @@ def initialise_logger():
 
 
 
-# Create the client globally
-# NOTE: Ensure the arguments below match exactly what your create_llm function expects.
-# Common variations are (api_key, api_version, azure_endpoint, model)
-client = create_llm()
+# Initialize the client on first use so importing this module does not require Azure credentials.
+client = None
 
 # --- HELPER FUNCTIONS ---
 
@@ -364,9 +363,9 @@ def main(features_obj, output_base_dir):
     # This grabs the 'client' variable created at the top of this file
     global client
     results = []
-    # Safety Check: If client wasn't created, stop here
-    if 'client' not in globals() or client is None:
-        raise NameError("LLM Client is not defined. Check your API keys and create_llm call.")
+    # Create the Azure client only when this workflow is actually invoked.
+    if client is None:
+        client = create_llm()
 
     # if not isinstance(features_obj, list):
     #     raise ValueError("Main expects a LIST of features as input.")

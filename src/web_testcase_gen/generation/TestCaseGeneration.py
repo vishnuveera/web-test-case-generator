@@ -1,8 +1,8 @@
-from langchain.prompts.prompt import PromptTemplate
+from langchain_core.prompts import PromptTemplate
 # from langchain.chains import ConversationChain, Chain
 import json
 from typing import List, Dict
-from WebTestCaseGen.llm_utils import create_llm, call_llm_formatted_response
+from web_testcase_gen.llm.llm_utils import create_llm, call_llm_formatted_response
 import logging
 import os
 
@@ -30,7 +30,15 @@ def initialise_logger():
 
 logger = logging.getLogger('TestCase')
 
-llm = create_llm()
+llm = None
+
+
+def get_llm():
+    """Create the Azure client only when test-case generation is requested."""
+    global llm
+    if llm is None:
+        llm = create_llm()
+    return llm
 
 
 def remove_objects_with_null_value(obj):
@@ -65,7 +73,7 @@ def remove_objects_with_null_value(obj):
 # scenario_dict_full[0]['fields'] = remove_objects_with_null_value(scenario_dict_full[0].get('fields'))
 
 
-from langchain.prompts.prompt import PromptTemplate
+from langchain_core.prompts import PromptTemplate
 from tqdm import tqdm 
 
 
@@ -319,7 +327,7 @@ def generate_testcases(scenario_dict: List, meta_data: Dict) -> Dict:
     
     
 
-    response = call_llm_formatted_response(messages, llm)
+    response = call_llm_formatted_response(messages, get_llm())
     if "response" in response.keys():
         response = response.get('response')
     logger.info(f'Response : {response}')
