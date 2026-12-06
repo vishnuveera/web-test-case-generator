@@ -1,5 +1,5 @@
 from flask import Flask, request, jsonify
-import retriveDocsFromDB
+from web_testcase_gen.database import RetriveDocsFromDB as retriveDocsFromDB
 from UnstructuredDocExtraction import doc_util
 from TestCaseGen import controller, utils
 import os
@@ -86,12 +86,28 @@ def generate_testcase(appId):
     selected_doc_names = ic_file.get('documents')
     scriptSelected = ic_file.get('scriptSelected')
     # return scriptSelected
-    condition = "appid=" + str(appId) + " and document_purpose='Rest API'" + " and (api_documentation_type = 'Business Rule/Requirement Doc' or api_documentation_type = 'Jira')" #pending for BR Field map docs and selected doc names
-    
-    query = "SELECT filename,pgp_sym_decrypt_bytea(filedata,'fecd2bf5f4d32f0def01978572883f2274d26863264ff5008f9eeaea7ca0be66'),api_documentation_type FROM data_assit_docs WHERE " + condition
-    
-    # print(f'query : {query}')
-    docsFolderPath,extracted_rows_list = retriveDocsFromDB.retrieve_docs_from_db(appId,document_purpose,query)
+    app_id = int(appId)
+    decryption_key = os.getenv("DOCUMENT_DECRYPTION_KEY")
+    if not decryption_key:
+        return jsonify({"error": "DOCUMENT_DECRYPTION_KEY is not configured"}), 503
+
+    query = """
+        SELECT filename, pgp_sym_decrypt_bytea(filedata, %s), api_documentation_type
+        FROM data_assit_docs
+        WHERE appid = %s
+          AND document_purpose = %s
+          AND api_documentation_type IN (%s, %s)
+    """
+    query_params = (
+        decryption_key,
+        app_id,
+        "Rest API",
+        "Business Rule/Requirement Doc",
+        "Jira",
+    )
+    docsFolderPath, extracted_rows_list = retriveDocsFromDB.retrieve_docs_from_db(
+        app_id, document_purpose, query, query_params
+    )
     
 
     # document_purpose = "FIELD_SELECTION" # document purpose for storing files in folders as per functionality requirement
@@ -146,12 +162,26 @@ def process_conf_table(appId,DocName):
     # doc_names_str = ', '.join(f"'{name}'" for name in DocName)
     # doc_names_str =  f'"{DocName[1:-1]}"'
     document_purpose = "FIELD_SELECTION"
-    condition_cf = f"appid= {str(appId)} and document_purpose='Rest API' and api_documentation_type = 'Business Rule/Requirement Field Map'"
-    # print(condition_cf)
-    query = "SELECT filename,pgp_sym_decrypt_bytea(filedata,'fecd2bf5f4d32f0def01978572883f2274d26863264ff5008f9eeaea7ca0be66'),api_documentation_type FROM data_assit_docs WHERE "
-    # return condition_cfu
-    
-    docsFolderPath_cf, extracted_rows_list_cf = retriveDocsFromDB.retrieve_docs_from_db(appId,document_purpose,query+condition_cf)
+    decryption_key = os.getenv("DOCUMENT_DECRYPTION_KEY")
+    if not decryption_key:
+        return jsonify({"error": "DOCUMENT_DECRYPTION_KEY is not configured"}), 503
+
+    query = """
+        SELECT filename, pgp_sym_decrypt_bytea(filedata, %s), api_documentation_type
+        FROM data_assit_docs
+        WHERE appid = %s
+          AND document_purpose = %s
+          AND api_documentation_type = %s
+    """
+    query_params = (
+        decryption_key,
+        int(appId),
+        "Rest API",
+        "Business Rule/Requirement Field Map",
+    )
+    docsFolderPath_cf, extracted_rows_list_cf = retriveDocsFromDB.retrieve_docs_from_db(
+        appId, document_purpose, query, query_params
+    )
     # return str(extracted_rows_list_cf)
     cf_data_unprocessed = dict()
     # return [extracted_rows_list_cf,condition_cf]
