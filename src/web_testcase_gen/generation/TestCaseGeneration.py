@@ -1,4 +1,4 @@
-from langchain.prompts.prompt import PromptTemplate
+from langchain_core.prompts import PromptTemplate
 # from langchain.chains import ConversationChain, Chain
 import json
 from typing import List, Dict
@@ -73,7 +73,7 @@ def remove_objects_with_null_value(obj):
 # scenario_dict_full[0]['fields'] = remove_objects_with_null_value(scenario_dict_full[0].get('fields'))
 
 
-from langchain.prompts.prompt import PromptTemplate
+from langchain_core.prompts import PromptTemplate
 from tqdm import tqdm 
 
 
