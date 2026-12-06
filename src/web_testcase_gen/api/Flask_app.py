@@ -112,7 +112,6 @@ def generate_testcase(appId):
 
     # document_purpose = "FIELD_SELECTION" # document purpose for storing files in folders as per functionality requirement
     # condition_cf = "appid=" + str(appId) + " and document_purpose='Rest API'" + " and api_documentation_type = 'Business Rule/Requirement Field Map'" #for BR Field map docs 
-    # query_cf = "SELECT filename,pgp_sym_decrypt_bytea(filedata,'fecd2bf5f4d32f0def01978572883f2274d26863264ff5008f9eeaea7ca0be66'),api_documentation_type FROM data_assit_docs WHERE " + condition
     # docsFolderPath_cf,extracted_rows_list_cf = retriveDocsFromDB.retrieve_docs_from_db(appId,document_purpose_cf,query_cf)
     processed_cf = None
     if scriptSelected == 'true' or scriptSelected:
