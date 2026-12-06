@@ -5,7 +5,7 @@ import openai
 import base64
 import traceback
 from openai import AzureOpenAI,APITimeoutError
-from WebTestCaseGen.llm_utils import create_llm, call_llm_formatted_response
+from web_testcase_gen.llm.llm_utils import create_llm, call_llm_formatted_response
 import logging 
 from datetime import datetime
 import sys
@@ -30,10 +30,15 @@ def initialise_logger():
     logger.addHandler(file_handler1)
     
 
-global llm
+llm = None
 
 
-llm = create_llm()
+def get_llm():
+    """Create the Azure client only when scenario generation is requested."""
+    global llm
+    if llm is None:
+        llm = create_llm()
+    return llm
 
 # print(llm.invoke('Generate a JSON which is valid',response_format={"type": "json_object"}))
 logger = logging.getLogger('TestScenario')
@@ -330,7 +335,7 @@ def generate_test_scenarios(feature_name: str, fields: List[Dict], business_rule
             image_count += 1
             if image_count == 2:
                 print("processing with 2 images")
-                scenario_resp.extend(call_llm_formatted_response(messages, llm).get('scenarios'))
+                scenario_resp.extend(call_llm_formatted_response(messages, get_llm()).get('scenarios'))
                 image_count = 0
                 messages = copy.deepcopy(base_messages)
                 processed= True
@@ -344,7 +349,7 @@ def generate_test_scenarios(feature_name: str, fields: List[Dict], business_rule
     else:
         # print(f'No associated images {base_messages}')
         # print(f'messages : {base_messages}')
-        scenario_resp.extend(call_llm_formatted_response(base_messages, llm).get('scenarios'))
+        scenario_resp.extend(call_llm_formatted_response(base_messages, get_llm()).get('scenarios'))
         
     logger.info(f'resp from LLM {type(scenario_resp)}')
     logger.info(f'scenario resp from LLM : {scenario_resp}')
