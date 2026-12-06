@@ -12,6 +12,7 @@ from web_testcase_gen.llm.llm_utils import create_llm, call_llm_formatted_respon
 load_dotenv() # Load environment variables from .env file
 
 TOKEN_THRESHOLD = 60000
+client = None  # Initialized lazily by main() when an LLM-backed run is requested.
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
